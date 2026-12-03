@@ -1,0 +1,107 @@
+from typing import Any
+from abc import ABC, abstractmethod
+
+
+class DataProcessor(ABC):
+
+    def __init__(self) -> None:
+        self.storage: list[str] = []
+        self.index = 0
+        self.total = 0
+
+    @abstractmethod
+    def validate(self, data: Any) -> bool:
+        pass
+
+    @abstractmethod
+    def ingest(self, data: Any) -> None:
+        pass
+
+    def output(self) -> tuple[int, str]:
+        if not self.storage:
+            raise IndexError("No data to output")
+        rank = self.index
+        self.index += 1
+        return (rank, self.storage.pop(0))
+
+
+class NumericProcessor(DataProcessor):
+
+    def validate(self, data: Any) -> bool:
+        if isinstance(data, (int, float)):
+            return True
+        elif isinstance(data, list):
+            for i in data:
+                if not isinstance(i, (int, float)):
+                    return False
+            return True
+        else:
+            return False
+
+    def ingest(self, data: int | float | list[int | float]) -> None:
+        if not self.validate(data):
+            raise ValueError("Improper numeric data")
+        if isinstance(data, (int, float)):
+            self.storage.append(str(data))
+            self.total += 1
+        else:
+            for i in data:
+                self.storage.append(str(i))
+                self.total += 1
+
+
+class TextProcessor(DataProcessor):
+
+    def validate(self, data: Any) -> bool:
+        if isinstance(data, (str)):
+            return True
+        elif isinstance(data, list):
+            for i in data:
+                if not isinstance(i, str):
+                    return False
+            return True
+        else:
+            return False
+
+    def ingest(self, data: str | list[str]) -> None:
+        if not self.validate(data):
+            raise ValueError("Improper string data")
+        if isinstance(data, str):
+            self.storage.append(data)
+            self.total += 1
+        else:
+            for i in data:
+                self.storage.append(i)
+                self.total += 1
+
+
+class LogProcessor(DataProcessor):
+
+    def validate(self, data: Any) -> bool:
+        if isinstance(data, dict):
+            if 'log_level' not in data or 'log_message' not in data:
+                return False
+            return True
+        elif isinstance(data, list):
+            for key in data:
+                if not isinstance(key, dict):
+                    return False
+                else:
+                    if 'log_level' not in key or 'log_message' not in key:
+                        return False
+            return True
+        else:
+            return False
+
+    def ingest(self, data: dict[str, str] | list[dict[str, str]]) -> None:
+        if not self.validate(data):
+            raise ValueError("Improper log data")
+        if isinstance(data, dict):
+            self.storage.append(f"{data['log_level']}: {data['log_message']}")
+            self.total += 1
+        else:
+            for key in data:
+                self.storage.append(f"{key['log_level']}:"
+                                    f" {key['log_message']}")
+                self.total += 1
+
