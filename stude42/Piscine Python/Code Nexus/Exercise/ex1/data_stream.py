@@ -8,6 +8,7 @@ class DataProcessor(ABC):
         self.storage: list[str] = []
         self.index = 0
         self.total = 0
+        self.name = "Processor"
 
     @abstractmethod
     def validate(self, data: Any) -> bool:
@@ -26,6 +27,10 @@ class DataProcessor(ABC):
 
 
 class NumericProcessor(DataProcessor):
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.name = "Numeric Processor"
 
     def validate(self, data: Any) -> bool:
         if isinstance(data, (int, float)):
@@ -52,6 +57,10 @@ class NumericProcessor(DataProcessor):
 
 class TextProcessor(DataProcessor):
 
+    def __init__(self) -> None:
+        super().__init__()
+        self.name = "Text Processor"
+
     def validate(self, data: Any) -> bool:
         if isinstance(data, (str)):
             return True
@@ -76,6 +85,10 @@ class TextProcessor(DataProcessor):
 
 
 class LogProcessor(DataProcessor):
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.name = "Log Processor"
 
     def validate(self, data: Any) -> bool:
         if isinstance(data, dict):
@@ -105,3 +118,73 @@ class LogProcessor(DataProcessor):
                                     f" {key['log_message']}")
                 self.total += 1
 
+
+class DataStream():
+
+    def __init__(self) -> None:
+        self.processors: list[DataProcessor] = []
+
+    def register_processor(self, proc: DataProcessor) -> None:
+        self.processors.append(proc)
+
+    def process_stream(self, stream: list[Any]) -> None:
+        for element in stream:
+            handled = False
+            for proc in self.processors:
+                if proc.validate(element):
+                    proc.ingest(element)
+                    handled = True
+                    break
+            if not handled:
+                print(f"DataStream error - Can't process "
+                      f"element in stream: {element}")
+
+    def print_processors_stats(self) -> None:
+        print("== DataStream statistics ==")
+        if not self.processors:
+            print("No processor found, no data")
+            return
+        for proc in self.processors:
+            print(f"{proc.name}: total {proc.total} items processed, "
+                  f"remaining {len(proc.storage)} on processor")
+
+
+if __name__ == "__main__":
+    print("=== Code Nexus - Data Stream ===\n")
+    print("Initialize Data Stream...")
+    stream = DataStream()
+    stream.print_processors_stats()
+
+    print("\nRegistering Numeric Processor")
+    num = NumericProcessor()
+    stream.register_processor(num)
+
+    log1 = {'log_level': 'WARNING',
+            'log_message': 'Telnet access! Use ssh instead'}
+    log2 = {'log_level': 'INFO', 'log_message': 'User wil is connected'}
+    batch: list[Any] = ['Hello world', [3.14, -1, 2.71], [log1, log2],
+                        42, ['Hi', 'five']]
+
+    print(f"\nSend first batch of data on stream: {batch}")
+    stream.process_stream(batch)
+    stream.print_processors_stats()
+
+    print("\nRegistering other data processors")
+    txt = TextProcessor()
+    log = LogProcessor()
+    stream.register_processor(txt)
+    stream.register_processor(log)
+
+    print("Send the same batch again")
+    stream.process_stream(batch)
+    stream.print_processors_stats()
+
+    print("\nConsume some elements from the data processors: "
+          "Numeric 3, Text 2, Log 1")
+    for _ in range(3):
+        num.output()
+    for _ in range(2):
+        txt.output()
+    for _ in range(1):
+        log.output()
+    stream.print_processors_stats()
