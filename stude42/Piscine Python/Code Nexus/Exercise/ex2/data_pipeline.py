@@ -1,3 +1,4 @@
+import typing
 from typing import Any
 from abc import ABC, abstractmethod
 
@@ -147,3 +148,86 @@ class DataStream():
         for proc in self.processors:
             print(f"{proc.name}: total {proc.total} items processed, "
                   f"remaining {len(proc.storage)} on processor")
+
+    def output_pipeline(self, nb: int, plugin: ExportPlugin) -> None:
+        for proc in self.processors:
+            liste: list[tuple[int, str]] = []
+            for in_proc in range(nb):
+                if not proc.storage:
+                    break
+                liste.append(proc.output())
+            plugin.process_output(liste)
+
+
+class ExportPlugin(typing.Protocol):
+
+    def process_output(self, data: list[tuple[int, str]]) -> None:
+        pass
+
+
+class CSVPlugin:
+
+    def process_output(self, data: list[tuple[int, str]]) -> None:
+        print("CSV Output:")
+        tmp: list[str] = []
+        for rank, valeur in data:
+            tmp.append(valeur)
+        print(",".join(tmp))
+
+
+class JSONPlugin:
+
+    def process_output(self, data: list[tuple[int, str]]) -> None:
+        print("JSON Output:")
+        paires: list[str] = []
+        for rank, valeur in data:
+            paires.append(f'"item_{rank}": "{valeur}"')
+        print("{" + ", ".join(paires) + "}")
+
+
+if __name__ == "__main__":
+    print("=== Code Nexus - Data Pipeline ===\n")
+    print("Initialize Data Stream...")
+    stream = DataStream()
+    stream.print_processors_stats()
+
+    print("\nRegistering Processors")
+    stream.register_processor(NumericProcessor())
+    stream.register_processor(TextProcessor())
+    stream.register_processor(LogProcessor())
+
+    log1 = {'log_level': 'WARNING',
+            'log_message': 'Telnet access! Use ssh instead'}
+    log2 = {'log_level': 'INFO', 'log_message': 'User wil is connected'}
+    batch1: list[typing.Any] = ['Hello world', [3.14, -1, 2.71],
+                                [log1, log2], 42, ['Hi', 'five']]
+
+    print(f"\nSend first batch of data on stream: {batch1}")
+    stream.process_stream(batch1)
+    print()
+    stream.print_processors_stats()
+
+    print("\nSend 3 processed data from each processor to a CSV plugin:")
+    stream.output_pipeline(3, CSVPlugin())
+    print()
+    stream.print_processors_stats()
+
+    log3 = {'log_level': 'ERROR', 'log_message': '500 server crash'}
+    log4 = {'log_level': 'NOTICE',
+            'log_message': 'Certificate expires in 10 days'}
+    batch2: list[typing.Any] = [21,
+                                ['I love AI', 'LLMs are wonderful',
+                                 'Stay healthy'],
+                                [log3, log4],
+                                [32, 42, 64, 84, 128, 168],
+                                'World hello']
+
+    print(f"\nSend another batch of data: {batch2}")
+    stream.process_stream(batch2)
+    print()
+    stream.print_processors_stats()
+
+    print("\nSend 5 processed data from each processor to a JSON plugin:")
+    stream.output_pipeline(5, JSONPlugin())
+    print()
+    stream.print_processors_stats()
